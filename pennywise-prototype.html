@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PennyWise AI — Prototype</title>
+<style>
+  :root {
+    --bg: #0F1117;
+    --surface: #1A1D27;
+    --surface2: #232736;
+    --border: #2E3348;
+    --text: #E8EAED;
+    --text2: #9BA1B0;
+    --accent: #6C5CE7;
+    --accent2: #A29BFE;
+    --green: #00C9A7;
+    --orange: #FF9F43;
+    --red: #FF6B6B;
+    --blue: #54A0FF;
+    --pink: #FF6B9D;
+    --teal: #01CBC6;
+    --radius: 14px;
+    --radius-sm: 10px;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: #000;
+    display:flex; justify-content:center; align-items:center;
+    min-height:100vh;
+    color: var(--text);
+  }
+
+  .phone {
+    width: 390px; height: 844px;
+    background: var(--bg);
+    border-radius: 44px;
+    overflow: hidden;
+    position: relative;
+    border: 3px solid #2a2a2a;
+    display: flex; flex-direction: column;
+  }
+
+  .status-bar {
+    height: 54px; padding: 14px 28px 0;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 14px; font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  .screen {
+    display: none; flex:1; overflow-y: auto;
+    padding: 0 20px 20px;
+    flex-direction: column;
+  }
+  .screen.active { display: flex; }
+
+  .screen::-webkit-scrollbar { width: 0; }
+
+  .tab-bar {
+    height: 80px; background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-around;
+    padding-bottom: 16px;
+    flex-shrink: 0;
+  }
+  .tab-item {
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+    cursor:pointer; color: var(--text2); font-size:11px;
+    transition: color .2s;
+  }
+  .tab-item.active { color: var(--accent2); }
+  .tab-item svg { width:24px; height:24px; }
+
+  .screen-title {
+    font-size: 28px; font-weight: 700; margin: 8px 0 20px;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--surface); border-radius: var(--radius);
+    padding: 18px; margin-bottom: 14px;
+  }
+  .card-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px;
+  }
+  .card-label { font-size: 13px; color: var(--text2); text-transform: uppercase; letter-spacing: .5px; }
+
+  /* Total spending */
+  .total-amount { font-size: 36px; font-weight: 700; }
+  .total-sub { font-size: 13px; color: var(--text2); margin-top: 4px; }
+
+  /* Category bars */
+  .cat-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 0; cursor: pointer;
+  }
+  .cat-row + .cat-row { border-top: 1px solid var(--border); }
+  .cat-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink:0; }
+  .cat-info { flex:1; }
+  .cat-name { font-size: 14px; font-weight: 500; }
+  .cat-bar-wrap { height: 4px; background: var(--border); border-radius: 2px; margin-top: 6px; }
+  .cat-bar { height: 4px; border-radius: 2px; }
+  .cat-amount { font-size: 14px; font-weight: 600; white-space: nowrap; }
+
+  /* Transaction row */
+  .txn-row {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 0; cursor: pointer;
+  }
+  .txn-row + .txn-row { border-top: 1px solid var(--border); }
+  .txn-icon {
+    width: 42px; height: 42px; border-radius: 12px;
+    display: flex; align-items:center; justify-content:center;
+    font-size: 18px; flex-shrink:0;
+  }
+  .txn-info { flex:1; }
+  .txn-merchant { font-size: 15px; font-weight: 500; }
+  .txn-cat { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .txn-right { text-align: right; }
+  .txn-amount { font-size: 15px; font-weight: 600; }
+  .txn-date { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+  /* Status badge */
+  .badge {
+    display: inline-flex; align-items:center; gap:4px;
+    padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;
+  }
+  .badge-review { background: rgba(255,159,67,.15); color: var(--orange); }
+  .badge-auto { background: rgba(0,201,167,.12); color: var(--green); }
+  .badge-confirmed { background: rgba(108,92,231,.15); color: var(--accent2); }
+
+  /* Review card */
+  .review-card {
+    background: var(--surface); border-radius: var(--radius);
+    padding: 18px; margin-bottom: 12px; cursor: pointer;
+    border-left: 3px solid var(--orange);
+  }
+  .review-card .rc-top {
+    display: flex; justify-content: space-between; align-items: flex-start;
+  }
+  .review-reason { font-size: 12px; color: var(--orange); margin-top: 8px; }
+
+  /* Detail screen */
+  .back-btn {
+    display: inline-flex; align-items:center; gap:6px;
+    color: var(--accent2); font-size:14px; cursor:pointer;
+    padding: 8px 0; font-weight:500;
+  }
+  .detail-amount { font-size: 42px; font-weight: 700; text-align:center; margin: 20px 0 6px; }
+  .detail-merchant { text-align:center; font-size:16px; color: var(--text2); }
+  .detail-section { margin-top: 24px; }
+  .detail-label { font-size: 12px; color: var(--text2); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px; }
+  .detail-row {
+    display: flex; justify-content:space-between; padding: 10px 0;
+    font-size: 14px;
+  }
+  .detail-row + .detail-row { border-top: 1px solid var(--border); }
+  .detail-row span:first-child { color: var(--text2); }
+
+  /* Buttons */
+  .btn {
+    display: flex; align-items:center; justify-content:center; gap:8px;
+    padding: 14px 20px; border-radius: var(--radius-sm);
+    font-size: 15px; font-weight: 600; cursor: pointer; border: none;
+    width: 100%; transition: transform .15s, opacity .15s;
+  }
+  .btn:active { transform: scale(.97); opacity:.9; }
+  .btn-primary { background: var(--accent); color:#fff; }
+  .btn-secondary { background: var(--surface2); color: var(--text); }
+  .btn-outline { background: transparent; border: 1.5px solid var(--border); color: var(--text); }
+  .btn + .btn { margin-top: 10px; }
+
+  /* Voice/Text input */
+  .input-wrap {
+    background: var(--surface2); border-radius: var(--radius-sm);
+    padding: 14px; display:flex; align-items:center; gap:10px;
+  }
+  .input-wrap input {
+    flex:1; background:transparent; border:none; color: var(--text);
+    font-size:15px; outline:none;
+  }
+  .input-wrap input::placeholder { color: var(--text2); }
+
+  .voice-btn {
+    width: 64px; height: 64px; border-radius: 50%;
+    background: var(--accent); border: none; cursor: pointer;
+    display:flex; align-items:center; justify-content:center;
+    margin: 20px auto;
+    transition: transform .2s, box-shadow .2s;
+  }
+  .voice-btn:hover { transform: scale(1.05); box-shadow: 0 0 24px rgba(108,92,231,.4); }
+  .voice-btn.recording {
+    background: var(--red);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(255,107,107,.4); }
+    50% { box-shadow: 0 0 0 16px rgba(255,107,107,0); }
+  }
+
+  /* Category chips */
+  .chip-grid { display: flex; flex-wrap:wrap; gap:8px; margin: 14px 0; }
+  .chip {
+    padding: 10px 16px; border-radius: 20px; font-size:13px; font-weight:500;
+    background: var(--surface2); border: 1.5px solid var(--border);
+    cursor:pointer; transition: all .2s;
+  }
+  .chip.selected { background: var(--accent); border-color: var(--accent); color:#fff; }
+  .chip:hover { border-color: var(--accent2); }
+
+  /* Category list item */
+  .cat-list-item {
+    display:flex; align-items:center; gap:14px;
+    padding: 16px; background: var(--surface); border-radius: var(--radius-sm);
+    margin-bottom: 10px; cursor: pointer;
+  }
+  .cat-list-dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+  .cat-list-info { flex:1; }
+  .cat-list-name { font-size:15px; font-weight:500; }
+  .cat-list-count { font-size:12px; color: var(--text2); margin-top:2px; }
+  .cat-list-amount { font-size:15px; font-weight:600; }
+
+  /* Pending count indicator */
+  .pending-indicator {
+    display:inline-flex; align-items:center; justify-content:center;
+    min-width:20px; height:20px; border-radius:10px;
+    background: var(--orange); color:#fff; font-size:11px; font-weight:700;
+    padding: 0 6px;
+  }
+
+  /* Progress bar for batch */
+  .progress-wrap { display:flex; align-items:center; gap:12px; margin: 16px 0; }
+  .progress-bar { flex:1; height:6px; background: var(--border); border-radius:3px; overflow:hidden; }
+  .progress-fill { height:100%; background: var(--green); border-radius:3px; transition: width .4s; }
+  .progress-text { font-size:13px; color: var(--text2); white-space:nowrap; }
+
+  /* New category suggestion */
+  .suggest-card {
+    background: var(--surface); border-radius: var(--radius);
+    padding: 20px; margin-bottom: 12px;
+    border: 1.5px solid var(--accent);
+  }
+  .suggest-new { font-size: 13px; color: var(--accent2); font-weight: 600; margin-bottom: 6px; }
+  .suggest-name { font-size: 20px; font-weight: 700; }
+
+  .or-divider {
+    text-align:center; color: var(--text2); font-size:13px;
+    margin: 16px 0; position:relative;
+  }
+  .or-divider::before, .or-divider::after {
+    content:''; position:absolute; top:50%; width:40%; height:1px; background: var(--border);
+  }
+  .or-divider::before { left:0; }
+  .or-divider::after { right:0; }
+
+  /* Toast */
+  .toast {
+    position:absolute; bottom:100px; left:50%; transform:translateX(-50%) translateY(20px);
+    background: var(--green); color:#fff; padding:12px 24px;
+    border-radius:12px; font-size:14px; font-weight:600;
+    opacity:0; transition: all .3s; pointer-events:none; z-index:10;
+    white-space:nowrap;
+  }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* Filters */
+  .filter-row { display:flex; gap:8px; margin-bottom:16px; overflow-x:auto; }
+  .filter-chip {
+    padding:8px 14px; border-radius:20px; font-size:12px; font-weight:500;
+    background: var(--surface2); border: 1px solid var(--border);
+    cursor:pointer; white-space:nowrap; transition: all .2s;
+  }
+  .filter-chip.active { background: var(--accent); border-color: var(--accent); color:#fff; }
+
+  .empty-state {
+    text-align:center; padding:40px 20px; color: var(--text2);
+  }
+  .empty-state .emoji { font-size:48px; margin-bottom:12px; }
+
+  .section-header {
+    display:flex; justify-content:space-between; align-items:center;
+    margin: 24px 0 12px;
+  }
+  .section-title { font-size:16px; font-weight:600; }
+  .section-link { font-size:13px; color: var(--accent2); cursor:pointer; }
+
+  .ai-badge {
+    display:inline-flex; align-items:center; gap:4px;
+    padding:2px 8px; border-radius:4px; font-size:10px; font-weight:600;
+    background: rgba(108,92,231,.15); color: var(--accent2);
+  }
+
+  /* Transcription preview */
+  .transcription-box {
+    background: var(--surface2); border-radius: var(--radius-sm);
+    padding: 16px; margin: 16px 0;
+    border-left: 3px solid var(--accent);
+  }
+  .transcription-label { font-size:12px; color: var(--accent2); margin-bottom:6px; font-weight:600; }
+  .transcription-text { font-size:15px; line-height:1.5; }
+</style>
+</head>
+<body>
+
+<div class="phone" id="app">
+  <!-- Status Bar -->
+  <div class="status-bar">
+    <span>9:41</span>
+    <span style="display:flex;gap:6px;align-items:center;">
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="6" width="3" height="6" rx="1"/><rect x="4.5" y="4" width="3" height="8" rx="1"/><rect x="9" y="2" width="3" height="10" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1" opacity=".3"/></svg>
+      <svg width="24" height="12" viewBox="0 0 24 12" fill="currentColor"><rect x="0" y="1" width="21" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="22" y="4" width="2" height="4" rx="1"/><rect x="2" y="3" width="14" height="6" rx="1"/></svg>
+    </span>
+  </div>
+
+  <!-- SCREEN: Dashboard -->
+  <div class="screen active" id="screen-dashboard">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+      <span style="font-size:14px;color:var(--text2);">November 2024</span>
+      <span class="pending-indicator" onclick="showScreen('needs-review')" style="cursor:pointer;">3</span>
+    </div>
+    <h1 class="screen-title">Dashboard</h1>
+
+    <div class="card">
+      <div class="card-label">Total spending</div>
+      <div class="total-amount">₹12,850</div>
+      <div class="total-sub">15 transactions · <span style="color:var(--orange)">₹2,048 unclassified</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-label">By category</span>
+        <span style="font-size:12px;color:var(--accent2);cursor:pointer" onclick="showScreen('categories')">Manage →</span>
+      </div>
+      <div class="cat-row" onclick="showScreen('transactions')">
+        <span class="cat-dot" style="background:var(--red)"></span>
+        <div class="cat-info">
+          <div class="cat-name">Food & Dining</div>
+          <div class="cat-bar-wrap"><div class="cat-bar" style="width:68%;background:var(--red)"></div></div>
+        </div>
+        <span class="cat-amount">₹4,120</span>
+      </div>
+      <div class="cat-row" onclick="showScreen('transactions')">
+        <span class="cat-dot" style="background:var(--blue)"></span>
+        <div class="cat-info">
+          <div class="cat-name">Education</div>
+          <div class="cat-bar-wrap"><div class="cat-bar" style="width:38%;background:var(--blue)"></div></div>
+        </div>
+        <span class="cat-amount">₹2,350</span>
+      </div>
+      <div class="cat-row" onclick="showScreen('transactions')">
+        <span class="cat-dot" style="background:var(--green)"></span>
+        <div class="cat-info">
+          <div class="cat-name">Transportation</div>
+          <div class="cat-bar-wrap"><div class="cat-bar" style="width:28%;background:var(--green)"></div></div>
+        </div>
+        <span class="cat-amount">₹1,680</span>
+      </div>
+      <div class="cat-row" onclick="showScreen('transactions')">
+        <span class="cat-dot" style="background:var(--pink)"></span>
+        <div class="cat-info">
+          <div class="cat-name">Shopping</div>
+          <div class="cat-bar-wrap"><div class="cat-bar" style="width:22%;background:var(--pink)"></div></div>
+        </div>
+        <span class="cat-amount">₹1,353</span>
+      </div>
+      <div class="cat-row" onclick="showScreen('transactions')">
+        <span class="cat-dot" style="background:var(--teal)"></span>
+        <div class="cat-info">
+          <div class="cat-name">Entertainment</div>
+          <div class="cat-bar-wrap"><div class="cat-bar" style="width:16%;background:var(--teal)"></div></div>
+        </div>
+        <span class="cat-amount">₹1,299</span>
+      </div>
+      <div class="cat-row">
+        <span class="cat-dot" style="background:var(--orange)"></span>
+        <div class="cat-info">
+          <div class="cat-name" style="color:var(--orange)">Unclassified</div>
+          <div class="cat-bar-wrap"><div class="cat-bar" style="width:16%;background:var(--orange)"></div></div>
+        </div>
+        <span class="cat-amount" style="color:var(--orange)">₹2,048</span>
+      </div>
+    </div>
+
+    <div class="section-header">
+      <span class="section-title">Recent transactions</span>
+      <span class="section-link" onclick="showScreen('transactions')">View all →</span>
+    </div>
+
+    <div class="txn-row" onclick="showDetail(0)">
+      <div class="txn-icon" style="background:rgba(255,107,107,.15);">🍜</div>
+      <div class="txn-info">
+        <div class="txn-merchant">Swiggy</div>
+        <div class="txn-cat"><span class="badge badge-auto">Auto</span> Food & Dining</div>
+      </div>
+      <div class="txn-right">
+        <div class="txn-amount">-₹350</div>
+        <div class="txn-date">Today</div>
+      </div>
+    </div>
+    <div class="txn-row" onclick="showDetail(1)">
+      <div class="txn-icon" style="background:rgba(255,159,67,.15);">🏪</div>
+      <div class="txn-info">
+        <div class="txn-merchant">Local Retail Store</div>
+        <div class="txn-cat"><span class="badge badge-review">Needs Review</span></div>
+      </div>
+      <div class="txn-right">
+        <div class="txn-amount">-₹500</div>
+        <div class="txn-date">Today</div>
+      </div>
+    </div>
+    <div class="txn-row" onclick="showDetail(2)">
+      <div class="txn-icon" style="background:rgba(84,160,255,.15);">📚</div>
+      <div class="txn-info">
+        <div class="txn-merchant">Amazon</div>
+        <div class="txn-cat"><span class="badge badge-confirmed">Confirmed</span> Education</div>
+      </div>
+      <div class="txn-right">
+        <div class="txn-amount">-₹1,299</div>
+        <div class="txn-date">Yesterday</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN: Transactions -->
+  <div class="screen" id="screen-transactions">
+    <h1 class="screen-title">Transactions</h1>
+    <div class="filter-row">
+      <span class="filter-chip active" onclick="filterTxn(this,'all')">All</span>
+      <span class="filter-chip" onclick="filterTxn(this,'auto')">Auto-categorised</span>
+      <span class="filter-chip" onclick="filterTxn(this,'review')">Needs Review</span>
+      <span class="filter-chip" onclick="filterTxn(this,'confirmed')">Confirmed</span>
+    </div>
+    <div id="txn-list">
+      <div class="txn-row" data-status="auto" onclick="showDetail(0)">
+        <div class="txn-icon" style="background:rgba(255,107,107,.15);">🍜</div>
+        <div class="txn-info">
+          <div class="txn-merchant">Swiggy</div>
+          <div class="txn-cat"><span class="badge badge-auto">Auto</span> Food & Dining</div>
+        </div>
+        <div class="txn-right">
+          <div class="txn-amount">-₹350</div>
+          <div class="txn-date">28 Nov</div>
+        </div>
+      </div>
+      <div class="txn-row" data-status="review" onclick="showDetail(1)">
+        <div class="txn-icon" style="background:rgba(255,159,67,.15);">🏪</div>
+        <div class="txn-info">
+          <div class="txn-merchant">Local Retail Store</div>
+          <div class="txn-cat"><span class="badge badge-review">Needs Review</span></div>
+        </div>
+        <div class="txn-right">
+          <div class="txn-amount">-₹500</div>
+          <div class="txn-date">28 Nov</div>
+        </div>
+      </div>
+      <div class="txn-row" data-status="confirmed" onclick="showDetail(2)">
+        <div class="txn-icon" style="background:rgba(84,160,255,.15);">📚</div>
+        <div class="txn-info">
+          <div class="txn-merchant">Amazon</div>
+          <div class="txn-cat"><span class="badge badge-confirmed">Confirmed</span> Education</div>
+        </div>
+        <div class="txn-right">
+          <div class="txn-amount">-₹1,299</div>
+          <div class="txn-date">27 Nov</div>
+        </div>
+      </div>
+      <div class="txn-row" data-status="auto" onclick="showDetail(3)">
+        <div class="txn-icon" style="background:rgba(0,201,167,.15);">🚗</div>
+        <div class="txn-info">
+          <div class="txn-merchant">Uber</div>
+          <div class="txn-cat"><span class="badge badge-auto">Auto</span> Transportation</div>
+        </div>
+        <div class="txn-right">
+          <div class="txn-amount">-₹240</div>
+          <div class="txn-date">27 Nov</div>
+        </div>
+      </div>
+      <div class="txn-row" data-status="review" onclick="showDetail(4)">
+        <div class="txn-icon" style="background:rgba(255,159,67,.15);">💳</div>
+        <div class="txn-info">
+          <div class="txn-merchant">UPI/UNKNOWN/TRANSFER</div>
+          <div class="txn-cat"><span class="badge badge-review">Needs Review</span></div>
+        </div>
+        <div class="txn-right">
+          <div class="txn-amount">-₹799</div>
+          <div class="txn-date">26 Nov</div>
+        </div>
+      </div>
+      <div class="txn-row" data-status="auto" onclick="showDetail(5)">
+        <div class="txn-icon" style="background:rgba(255,107,107,.15);">☕</div>
+        <div class="txn-info">
+          <div class="txn-merchant">Chai Point</div>
+          <div class="txn-cat"><span class="badge badge-auto">Auto</span> Food & Dining</div>
+        </div>
+        <div class="txn-right">
+          <div class="txn-amount">-₹120</div>
+          <div class="txn-date">26 Nov</div>
+        </div>
+      </div>
+      <div class="txn-row" data-status="review" onclick="showDetail(6)">
+        <div class="txn-icon" style="background:rgba(255,159,67,.15);">🐾</div>
+        <div class="txn-info">
+          <div class="txn-merchant">PetZone Store</div>
+          <div class="txn-cat"><span class="badge badge-review">Needs Review</span></div>
+        </div>
+        <div class="txn-right">
+          <div class="txn-amount">-₹749</div>
+          <div class="txn-date">25 Nov</div>
+        </div>
+      </div>
+      <div class="txn-row" data-status="auto" onclick="showDetail(7)">
+        <div class="txn-icon" style="background:rgba(1,203,198,.15);">🎬</div>
+        <div class="txn-info">
+          <div class="txn-merchant">Netflix</div>
+          <div class="txn-cat"><span class="badge badge-auto">Auto</span> Entertainment</div>
+        </div>
+        <div class="txn-right">
+          <div class="txn-amount">-₹649</div>
+          <div class="txn-date">25 Nov</div>
+        </div>
+      </div>
+      <div class="txn-row" data-status="auto" onclick="showDetail(8)">
+        <div class="txn-icon" style="background:rgba(255,107,107,.15);">🍛</div>
+        <div class="txn-info">
+          <div class="txn-merchant">College Canteen</div>
+          <div class="txn-cat"><span class="badge badge-auto">Auto</span> Food & Dining</div>
+        </div>
+        <div class="txn-right">
+          <div class="txn-amount">-₹180</div>
+          <div class="txn-date">24 Nov</div>
+        </div>
+      </div>
+      <div class="txn-row" data-status="confirmed" onclick="showDetail(9)">
+        <div class="txn-icon" style="background:rgba(255,107,155,.15);">🛍️</div>
+        <div class="txn-info">
+          <div class="txn-merchant">Flipkart</div>
+          <div class="txn-cat"><span class="badge badge-confirmed">Confirmed</span> Shopping</div>
+        </div>
+        <div class="txn-right">
+          <div class="txn-amount">-₹1,353</div>
+          <div class="txn-date">23 Nov</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN: Transaction Detail -->
+  <div class="screen" id="screen-detail">
+    <div class="back-btn" onclick="goBack()">← Back</div>
+    <div class="detail-amount" id="detail-amount">-₹500</div>
+    <div class="detail-merchant" id="detail-merchant">Local Retail Store</div>
+    <div style="text-align:center;margin-top:10px;" id="detail-badge">
+      <span class="badge badge-review">Needs Review</span>
+    </div>
+
+    <div class="detail-section">
+      <div class="detail-label">Transaction details</div>
+      <div class="card" style="margin-top:0;">
+        <div class="detail-row"><span>Date</span><span id="detail-date">28 Nov 2024, 2:34 PM</span></div>
+        <div class="detail-row"><span>Transaction ID</span><span id="detail-id">TXN-0042</span></div>
+        <div class="detail-row"><span>Category</span><span id="detail-cat" style="color:var(--orange)">Unclassified</span></div>
+        <div class="detail-row" id="detail-ai-row"><span>AI suggestion</span><span id="detail-ai">—</span></div>
+      </div>
+    </div>
+
+    <div id="detail-explanation" class="card" style="border-left:3px solid var(--accent);display:none;">
+      <div style="font-size:12px;color:var(--accent2);font-weight:600;margin-bottom:4px;">AI explanation</div>
+      <div style="font-size:14px;line-height:1.5;" id="detail-explain-text"></div>
+    </div>
+
+    <div id="detail-actions">
+      <button class="btn btn-primary" onclick="showScreen('clarification')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 18.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Z"/><path d="M12 15v-6"/><path d="M9 12h6"/></svg>
+        Add context
+      </button>
+      <button class="btn btn-secondary" onclick="showCategoryPicker()">Change category</button>
+    </div>
+  </div>
+
+  <!-- SCREEN: Needs Review -->
+  <div class="screen" id="screen-needs-review">
+    <h1 class="screen-title">Needs Review</h1>
+    <p style="font-size:14px;color:var(--text2);margin-bottom:20px;">3 transactions need your help to categorise.</p>
+
+    <button class="btn btn-primary" onclick="showScreen('batch')" style="margin-bottom:20px;">
+      Review all at once
+    </button>
+
+    <div class="review-card" onclick="showReviewDetail(1)">
+      <div class="rc-top">
+        <div>
+          <div style="font-weight:600;font-size:15px;">Local Retail Store</div>
+          <div style="font-size:13px;color:var(--text2);margin-top:2px;">28 Nov · UPI payment</div>
+        </div>
+        <div style="font-weight:600;font-size:16px;">₹500</div>
+      </div>
+      <div class="review-reason">⚠ Purchase purpose unknown — insufficient merchant data</div>
+    </div>
+
+    <div class="review-card" onclick="showReviewDetail(4)">
+      <div class="rc-top">
+        <div>
+          <div style="font-weight:600;font-size:15px;">UPI/UNKNOWN/TRANSFER</div>
+          <div style="font-size:13px;color:var(--text2);margin-top:2px;">26 Nov · UPI transfer</div>
+        </div>
+        <div style="font-weight:600;font-size:16px;">₹799</div>
+      </div>
+      <div class="review-reason">⚠ Unidentified transaction — no merchant information</div>
+    </div>
+
+    <div class="review-card" onclick="showReviewDetail(6)">
+      <div class="rc-top">
+        <div>
+          <div style="font-weight:600;font-size:15px;">PetZone Store</div>
+          <div style="font-size:13px;color:var(--text2);margin-top:2px;">25 Nov · QR payment</div>
+        </div>
+        <div style="font-weight:600;font-size:16px;">₹749</div>
+      </div>
+      <div class="review-reason">⚠ Category "Pet Care" not in your categories</div>
+    </div>
+  </div>
+
+  <!-- SCREEN: Clarification -->
+  <div class="screen" id="screen-clarification">
+    <div class="back-btn" onclick="goBack()">← Back</div>
+    <h1 class="screen-title" style="font-size:22px;">What was this purchase for?</h1>
+
+    <div class="card" style="margin:12px 0 24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-weight:600;">Local Retail Store</div>
+          <div style="font-size:13px;color:var(--text2);margin-top:2px;">28 Nov 2024</div>
+        </div>
+        <div style="font-weight:700;font-size:18px;">₹500</div>
+      </div>
+    </div>
+
+    <div style="text-align:center;color:var(--text2);font-size:14px;margin-bottom:8px;">Tap to speak</div>
+    <div class="voice-btn" id="voiceBtn" onclick="toggleVoice()">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+    </div>
+
+    <div id="transcription-result" style="display:none;">
+      <div class="transcription-box">
+        <div class="transcription-label">Your description</div>
+        <div class="transcription-text">"Bought notebooks and pens for college"</div>
+      </div>
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+          <span class="ai-badge">AI</span>
+          <span style="font-size:14px;font-weight:500;">Suggested category</span>
+        </div>
+        <div class="chip-grid">
+          <span class="chip selected">Education</span>
+          <span class="chip" onclick="this.parentElement.querySelector('.selected')?.classList.remove('selected');this.classList.add('selected')">Shopping</span>
+          <span class="chip" onclick="this.parentElement.querySelector('.selected')?.classList.remove('selected');this.classList.add('selected')">Other</span>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="confirmCategory()">Confirm category</button>
+    </div>
+
+    <div id="voice-alt" style="margin-top:20px;">
+      <div class="or-divider">or type it</div>
+      <div class="input-wrap">
+        <input type="text" placeholder="e.g. College stationery" id="textInput">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent2)" stroke-width="2" style="cursor:pointer" onclick="submitText()"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </div>
+
+      <div class="or-divider" style="margin-top:20px;">or select a category</div>
+      <div class="chip-grid">
+        <span class="chip" onclick="quickSelect(this)">🍜 Food</span>
+        <span class="chip" onclick="quickSelect(this)">📚 Education</span>
+        <span class="chip" onclick="quickSelect(this)">🚗 Transport</span>
+        <span class="chip" onclick="quickSelect(this)">🛍️ Shopping</span>
+        <span class="chip" onclick="quickSelect(this)">🎬 Entertainment</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN: Hybrid Category Selection -->
+  <div class="screen" id="screen-hybrid">
+    <div class="back-btn" onclick="goBack()">← Back</div>
+    <h1 class="screen-title" style="font-size:22px;">New category detected</h1>
+
+    <div class="card" style="margin-bottom:20px;">
+      <div style="display:flex;justify-content:space-between;">
+        <div>
+          <div style="font-weight:600;">PetZone Store</div>
+          <div style="font-size:13px;color:var(--text2);margin-top:2px;">25 Nov 2024</div>
+        </div>
+        <div style="font-weight:700;font-size:18px;">₹749</div>
+      </div>
+    </div>
+
+    <div class="card" style="border-left:3px solid var(--accent);margin-bottom:4px;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+        <span class="ai-badge">AI</span>
+        <span style="font-size:12px;color:var(--text2);">identified this as</span>
+      </div>
+      <div style="font-size:22px;font-weight:700;margin-top:4px;">🐾 Pet Care</div>
+      <div style="font-size:13px;color:var(--text2);margin-top:6px;">This category doesn't exist in your list yet.</div>
+    </div>
+
+    <button class="btn btn-primary" style="margin-top:16px;" onclick="createNewCat()">
+      Create "Pet Care" and assign
+    </button>
+
+    <div class="or-divider">or use an existing category</div>
+
+    <div class="chip-grid">
+      <span class="chip" onclick="pickExisting(this)">🛍️ Shopping</span>
+      <span class="chip" onclick="pickExisting(this)">📚 Education</span>
+      <span class="chip" onclick="pickExisting(this)">🍜 Food & Dining</span>
+      <span class="chip" onclick="pickExisting(this)">🚗 Transportation</span>
+      <span class="chip" onclick="pickExisting(this)">🎬 Entertainment</span>
+    </div>
+
+    <button class="btn btn-outline" style="margin-top:16px;" onclick="goBack()">
+      Leave unclassified for now
+    </button>
+  </div>
+
+  <!-- SCREEN: Categories -->
+  <div class="screen" id="screen-categories">
+    <h1 class="screen-title">Categories</h1>
+    <button class="btn btn-secondary" style="margin-bottom:20px;" onclick="showToast('New category form would open')">+ Create category</button>
+
+    <div class="cat-list-item">
+      <span class="cat-list-dot" style="background:var(--red)"></span>
+      <div class="cat-list-info">
+        <div class="cat-list-name">Food & Dining</div>
+        <div class="cat-list-count">6 transactions</div>
+      </div>
+      <span class="cat-list-amount">₹4,120</span>
+    </div>
+    <div class="cat-list-item">
+      <span class="cat-list-dot" style="background:var(--blue)"></span>
+      <div class="cat-list-info">
+        <div class="cat-list-name">Education</div>
+        <div class="cat-list-count">3 transactions</div>
+      </div>
+      <span class="cat-list-amount">₹2,350</span>
+    </div>
+    <div class="cat-list-item">
+      <span class="cat-list-dot" style="background:var(--green)"></span>
+      <div class="cat-list-info">
+        <div class="cat-list-name">Transportation</div>
+        <div class="cat-list-count">4 transactions</div>
+      </div>
+      <span class="cat-list-amount">₹1,680</span>
+    </div>
+    <div class="cat-list-item">
+      <span class="cat-list-dot" style="background:var(--pink)"></span>
+      <div class="cat-list-info">
+        <div class="cat-list-name">Shopping</div>
+        <div class="cat-list-count">2 transactions</div>
+      </div>
+      <span class="cat-list-amount">₹1,353</span>
+    </div>
+    <div class="cat-list-item">
+      <span class="cat-list-dot" style="background:var(--teal)"></span>
+      <div class="cat-list-info">
+        <div class="cat-list-name">Entertainment</div>
+        <div class="cat-list-count">2 transactions</div>
+      </div>
+      <span class="cat-list-amount">₹1,299</span>
+    </div>
+
+    <div style="margin-top:20px;padding:16px;background:var(--surface);border-radius:var(--radius);border:1px dashed var(--border);text-align:center;">
+      <div style="font-size:14px;color:var(--text2);">₹2,048 in <span style="color:var(--orange)">unclassified</span> transactions</div>
+      <div style="font-size:13px;color:var(--accent2);margin-top:6px;cursor:pointer;" onclick="showScreen('needs-review')">Review now →</div>
+    </div>
+  </div>
+
+  <!-- SCREEN: Batch Clarification -->
+  <div class="screen" id="screen-batch">
+    <div class="back-btn" onclick="showScreen('needs-review')">← Back</div>
+    <h1 class="screen-title" style="font-size:22px;">Batch Review</h1>
+
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="batchProgress" style="width:0%"></div></div>
+      <span class="progress-text" id="batchCount">0 of 3 resolved</span>
+    </div>
+
+    <div id="batch-items">
+      <div class="review-card" id="batch-1" onclick="showBatchItem(1)">
+        <div class="rc-top">
+          <div>
+            <div style="font-weight:600;font-size:15px;">Local Retail Store</div>
+            <div style="font-size:13px;color:var(--text2);margin-top:2px;">28 Nov · ₹500</div>
+          </div>
+          <span class="badge badge-review">Pending</span>
+        </div>
+        <div class="review-reason">⚠ Purchase purpose unknown</div>
+      </div>
+
+      <div class="review-card" id="batch-2" onclick="showBatchItem(2)">
+        <div class="rc-top">
+          <div>
+            <div style="font-weight:600;font-size:15px;">UPI/UNKNOWN/TRANSFER</div>
+            <div style="font-size:13px;color:var(--text2);margin-top:2px;">26 Nov · ₹799</div>
+          </div>
+          <span class="badge badge-review">Pending</span>
+        </div>
+        <div class="review-reason">⚠ No merchant information</div>
+      </div>
+
+      <div class="review-card" id="batch-3" onclick="showBatchItem(3)">
+        <div class="rc-top">
+          <div>
+            <div style="font-weight:600;font-size:15px;">PetZone Store</div>
+            <div style="font-size:13px;color:var(--text2);margin-top:2px;">25 Nov · ₹749</div>
+          </div>
+          <span class="badge badge-review">Pending</span>
+        </div>
+        <div class="review-reason">⚠ Category "Pet Care" not found</div>
+      </div>
+    </div>
+
+    <button class="btn btn-outline" onclick="showScreen('needs-review')" style="margin-top:16px;">
+      Finish later
+    </button>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Tab Bar -->
+  <div class="tab-bar">
+    <div class="tab-item active" id="tab-dashboard" onclick="showTab('dashboard')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="4" rx="1"/><rect x="14" y="10" width="7" height="11" rx="1"/><rect x="3" y="13" width="7" height="8" rx="1"/></svg>
+      Dashboard
+    </div>
+    <div class="tab-item" id="tab-transactions" onclick="showTab('transactions')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+      Transactions
+    </div>
+    <div class="tab-item" id="tab-needs-review" onclick="showTab('needs-review')" style="position:relative;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span class="pending-indicator" style="position:absolute;top:-2px;right:4px;font-size:10px;min-width:16px;height:16px;">3</span>
+      Review
+    </div>
+    <div class="tab-item" id="tab-categories" onclick="showTab('categories')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      Categories
+    </div>
+  </div>
+</div>
+
+<script>
+  let navStack = ['dashboard'];
+  let batchResolved = 0;
+
+  function showScreen(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + name).classList.add('active');
+
+    // Update tabs
+    document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+    const tab = document.getElementById('tab-' + name);
+    if (tab) tab.classList.add('active');
+
+    navStack.push(name);
+    // Scroll to top
+    document.getElementById('screen-' + name).scrollTop = 0;
+  }
+
+  function showTab(name) {
+    navStack = [name];
+    showScreen(name);
+  }
+
+  function goBack() {
+    navStack.pop();
+    const prev = navStack[navStack.length - 1] || 'dashboard';
+    showScreen(prev);
+  }
+
+  const transactions = [
+    { id:'TXN-0042', merchant:'Swiggy', amount:'₹350', date:'28 Nov 2024, 7:12 PM', cat:'Food & Dining', status:'auto', ai:'Food & Dining', conf:'96%', explain:'Swiggy is a food delivery platform. High confidence based on established merchant mapping.' },
+    { id:'TXN-0043', merchant:'Local Retail Store', amount:'₹500', date:'28 Nov 2024, 2:34 PM', cat:'Unclassified', status:'review', ai:'—', conf:'—', explain:'' },
+    { id:'TXN-0044', merchant:'Amazon', amount:'₹1,299', date:'27 Nov 2024, 11:20 AM', cat:'Education', status:'confirmed', ai:'Shopping', conf:'55%', explain:'Amazon sells multiple product types. The user confirmed this was for college textbooks.' },
+    { id:'TXN-0045', merchant:'Uber', amount:'₹240', date:'27 Nov 2024, 8:45 AM', cat:'Transportation', status:'auto', ai:'Transportation', conf:'94%', explain:'Uber is a ride-hailing service. High confidence based on merchant category.' },
+    { id:'TXN-0046', merchant:'UPI/UNKNOWN/TRANSFER', amount:'₹799', date:'26 Nov 2024, 6:30 PM', cat:'Unclassified', status:'review', ai:'—', conf:'—', explain:'' },
+    { id:'TXN-0047', merchant:'Chai Point', amount:'₹120', date:'26 Nov 2024, 10:15 AM', cat:'Food & Dining', status:'auto', ai:'Food & Dining', conf:'92%', explain:'Chai Point is a tea and snacks chain. High confidence.' },
+    { id:'TXN-0048', merchant:'PetZone Store', amount:'₹749', date:'25 Nov 2024, 4:00 PM', cat:'Unclassified', status:'review', ai:'Pet Care', conf:'87%', explain:'PetZone is a pet supplies retailer. AI suggests "Pet Care" but this category does not exist in your list.' },
+    { id:'TXN-0049', merchant:'Netflix', amount:'₹649', date:'25 Nov 2024, 12:00 AM', cat:'Entertainment', status:'auto', ai:'Entertainment', conf:'98%', explain:'Netflix subscription payment. Recurring merchant match.' },
+    { id:'TXN-0050', merchant:'College Canteen', amount:'₹180', date:'24 Nov 2024, 1:15 PM', cat:'Food & Dining', status:'auto', ai:'Food & Dining', conf:'90%', explain:'College canteen matches Food & Dining category.' },
+    { id:'TXN-0051', merchant:'Flipkart', amount:'₹1,353', date:'23 Nov 2024, 9:30 PM', cat:'Shopping', status:'confirmed', ai:'Shopping', conf:'72%', explain:'Flipkart sells various products. User confirmed Shopping.' },
+  ];
+
+  function showDetail(idx) {
+    const t = transactions[idx];
+    document.getElementById('detail-amount').textContent = '-' + t.amount;
+    document.getElementById('detail-merchant').textContent = t.merchant;
+    document.getElementById('detail-date').textContent = t.date;
+    document.getElementById('detail-id').textContent = t.id;
+    document.getElementById('detail-cat').textContent = t.cat;
+    document.getElementById('detail-cat').style.color = t.cat === 'Unclassified' ? 'var(--orange)' : 'var(--text)';
+    document.getElementById('detail-ai').textContent = t.ai !== '—' ? t.ai + ' (' + t.conf + ')' : '—';
+
+    const badgeEl = document.getElementById('detail-badge');
+    if (t.status === 'review') badgeEl.innerHTML = '<span class="badge badge-review">Needs Review</span>';
+    else if (t.status === 'auto') badgeEl.innerHTML = '<span class="badge badge-auto">Auto-categorised</span>';
+    else badgeEl.innerHTML = '<span class="badge badge-confirmed">User confirmed</span>';
+
+    const explainEl = document.getElementById('detail-explanation');
+    if (t.explain) {
+      explainEl.style.display = 'block';
+      document.getElementById('detail-explain-text').textContent = t.explain;
+    } else {
+      explainEl.style.display = 'none';
+    }
+
+    const actions = document.getElementById('detail-actions');
+    if (t.status === 'review') {
+      if (idx === 6) {
+        actions.innerHTML = '<button class="btn btn-primary" onclick="showScreen(\'hybrid\')">Review category suggestion</button><button class="btn btn-secondary" onclick="showScreen(\'clarification\')">Add context instead</button>';
+      } else {
+        actions.innerHTML = '<button class="btn btn-primary" onclick="showScreen(\'clarification\')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 18.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Z"/><path d="M12 15v-6"/><path d="M9 12h6"/></svg> Add context</button><button class="btn btn-secondary" onclick="showCategoryPicker()">Select category manually</button>';
+      }
+    } else {
+      actions.innerHTML = '<button class="btn btn-secondary" onclick="showCategoryPicker()">Change category</button>';
+    }
+
+    showScreen('detail');
+  }
+
+  function showReviewDetail(idx) { showDetail(idx); }
+
+  function filterTxn(el, status) {
+    document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    document.querySelectorAll('#txn-list .txn-row').forEach(row => {
+      if (status === 'all') { row.style.display = 'flex'; return; }
+      row.style.display = row.dataset.status === status ? 'flex' : 'none';
+    });
+  }
+
+  function toggleVoice() {
+    const btn = document.getElementById('voiceBtn');
+    if (!btn.classList.contains('recording')) {
+      btn.classList.add('recording');
+      setTimeout(() => {
+        btn.classList.remove('recording');
+        document.getElementById('transcription-result').style.display = 'block';
+        document.getElementById('voice-alt').style.display = 'none';
+      }, 2000);
+    }
+  }
+
+  function submitText() {
+    const val = document.getElementById('textInput').value;
+    if (val.trim()) {
+      document.getElementById('transcription-result').style.display = 'block';
+      document.getElementById('voice-alt').style.display = 'none';
+      document.querySelector('.transcription-text').textContent = '"' + val + '"';
+    }
+  }
+
+  function quickSelect(el) {
+    confirmCategory();
+  }
+
+  function confirmCategory() {
+    showToast('Category confirmed ✓');
+    setTimeout(() => goBack(), 800);
+  }
+
+  function showCategoryPicker() {
+    showScreen('clarification');
+    document.getElementById('transcription-result').style.display = 'none';
+    document.getElementById('voice-alt').style.display = 'block';
+  }
+
+  function createNewCat() {
+    showToast('"Pet Care" created & assigned ✓');
+    setTimeout(() => showScreen('dashboard'), 1000);
+  }
+
+  function pickExisting(el) {
+    showToast('Assigned to ' + el.textContent.trim() + ' ✓');
+    setTimeout(() => showScreen('dashboard'), 800);
+  }
+
+  function showBatchItem(num) {
+    const card = document.getElementById('batch-' + num);
+    if (card.dataset.resolved) return;
+    card.dataset.resolved = '1';
+    card.style.borderLeftColor = 'var(--green)';
+    card.querySelector('.badge').className = 'badge badge-auto';
+    card.querySelector('.badge').textContent = 'Resolved';
+    card.querySelector('.review-reason').textContent = '✓ Categorised';
+    card.querySelector('.review-reason').style.color = 'var(--green)';
+    batchResolved++;
+    document.getElementById('batchCount').textContent = batchResolved + ' of 3 resolved';
+    document.getElementById('batchProgress').style.width = (batchResolved / 3 * 100) + '%';
+    if (batchResolved === 3) showToast('All transactions reviewed ✓');
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  // Reset clarification state when navigating to it
+  const origShowScreen = showScreen;
+  showScreen = function(name) {
+    if (name === 'clarification') {
+      setTimeout(() => {
+        document.getElementById('transcription-result').style.display = 'none';
+        document.getElementById('voice-alt').style.display = 'block';
+        document.getElementById('textInput').value = '';
+        document.getElementById('voiceBtn').classList.remove('recording');
+      }, 10);
+    }
+    origShowScreen(name);
+  };
+</script>
+</body>
+</html>
